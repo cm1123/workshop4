@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>即時上課時段票選系統</title>
+    <!-- 引入 Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 設置字體為 Inter (在 Tailwind 中默認為 Sans) -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+        }
+        /* Custom styles for the result bars */
+        .vote-bar {
+            transition: width 0.5s ease-in-out, background-color 0.3s;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 sm:p-8">
+
+    <div class="max-w-4xl mx-auto space-y-8">
+        
+        <!-- Header -->
+        <header class="text-center bg-white p-6 rounded-xl shadow-lg border-t-4 border-indigo-600">
+            <h1 class="text-3xl font-extrabold text-gray-900 mb-1">時段票選系統：課程異動調查</h1>
+            <p class="text-indigo-600 font-semibold">檢驗數位化+1：動手玩M365 Power platform工作坊</p>
+            <p class="text-sm text-gray-500 mt-2">為配合臨床排班/業務調整，請協助票選您可參加課程的時段。</p>
+        </header>
+
+        <!-- Main Content Grid -->
+        <main class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+
+            <!-- 1. Voting Form Area -->
+            <section class="bg-white p-6 rounded-xl shadow-lg border">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6 border-b pb-2">投下您的時段偏好</h2>
+                
+                <!-- Form -->
+                <form id="voting-form" class="space-y-4">
+                    
+                    <!-- Name Input -->
+                    <div>
+                        <label for="name" class="block text-sm font-medium text-gray-700 mb-1">姓名 <span class="text-red-500">*</span></label>
+                        <input type="text" id="name" name="name" required placeholder="請輸入您的姓名"
+                               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
+                    </div>
+
+                    <!-- Group Select -->
+                    <div>
+                        <label for="group" class="block text-sm font-medium text-gray-700 mb-1">組別 <span class="text-red-500">*</span></label>
+                        <select id="group" name="group" required
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
+                            <option value="" disabled selected>-- 請選擇您的組別 --</option>
+                            <option value="細菌組">細菌組</option>
+                            <option value="血液組">血液組</option>
+                            <option value="血庫組">血庫組</option>
+                            <option value="鏡檢組">鏡檢組</option>
+                            <option value="生化免疫組">生化免疫組</option>
+                            <option value="特殊檢驗組">特殊檢驗組</option>
+                            <option value="臨床服務組">臨床服務組</option>
+                            <option value="品保教學">品保教學</option>
+                        </select>
+                    </div>
+
+                    <!-- Time Slot Select (Radio buttons for better UX) -->
+                    <div role="group" aria-labelledby="time-slot-label">
+                        <p id="time-slot-label" class="text-sm font-medium text-gray-700 mb-2">請選擇您可以上課的時段 <span class="text-red-500">*</span></p>
+                        <div id="time-slots-container" class="space-y-3">
+                            <!-- Time Slots will be dynamically inserted/managed via JS -->
+                            
+                            <label class="flex items-center p-3 bg-indigo-50 hover:bg-indigo-100 rounded-lg border border-indigo-200 cursor-pointer shadow-sm">
+                                <input type="radio" name="time_slot" value="1/06(二) 14:00-17:00" required class="form-radio h-4 w-4 text-indigo-600 focus:ring-indigo-500">
+                                <span class="ml-3 text-sm font-medium text-gray-800">1/06(二) 14:00-17:00</span>
+                            </label>
+                            <label class="flex items-center p-3 bg-indigo-50 hover:bg-indigo-100 rounded-lg border border-indigo-200 cursor-pointer shadow-sm">
+                                <input type="radio" name="time_slot" value="1/7(三) 14:00-17:00" required class="form-radio h-4 w-4 text-indigo-600 focus:ring-indigo-500">
+                                <span class="ml-3 text-sm font-medium text-gray-800">1/7(三) 14:00-17:00</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Submission Button -->
+                    <button type="submit" id="submit-button"
+                            class="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg shadow-sm text-lg font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-150 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed">
+                        送出投票
+                    </button>
+                    
+                    <!-- Message Box for Feedback -->
+                    <div id="message-box" class="hidden p-3 text-sm rounded-lg" role="alert"></div>
+
+                </form>
+            </section>
+
+            <!-- 2. Real-time Results Area -->
+            <section class="bg-white p-6 rounded-xl shadow-lg border">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6 border-b pb-2 flex justify-between items-center">
+                    即時票選結果
+                    <span id="total-votes-count" class="text-base font-semibold text-indigo-600 bg-indigo-100 px-3 py-1 rounded-full">總票數: 0</span>
+                </h2>
+                
+                <!-- Removed: Clear Button -->
+                <!-- Removed: Clear Button -->
+
+                <div id="results-container" class="space-y-6">
+                    <!-- Results will be dynamically rendered here -->
+                    <div class="text-center text-gray-500 py-10" id="loading-spinner">
+                        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
+                        <p class="mt-2">載入中...</p>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+        
+        <!-- Removed: Confirmation Modal -->
+
+        <!-- Footer / Contact Info -->
+        <footer class="text-center text-sm text-gray-500 pt-4 border-t">
+            <p>主辦單位：臨床病理部 品保教學 | 聯絡人：林家榛 (分機53681)</p>
+        </footer>
+    </div>
+
+    <!-- Firebase SDK Imports -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, onSnapshot, query, serverTimestamp, setLogLevel, getDocs, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 設定 Google Apps Script Web App 的部署網址
+        // !!! 此處已替換為您提供的網址 !!!
+        const GS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzbbvdsDsUlA7o9lqhoH4ONKJe4HOA4SZu0b6mNbzSwFqQF5sUY6bOCUjTLCjeUXa0W/exec"; 
+
+        // Set log level to debug for troubleshooting
+        setLogLevel('Debug');
+
+        // --- Global Firebase and App Configuration ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-time-vote-app-id';
+        let firebaseConfig = {};
+        let __initial_auth_token = "";
+
+        try {
+            // Retrieve Firebase Config and Auth Token from the environment
+            if (typeof __firebase_config !== 'undefined') {
+                firebaseConfig = JSON.parse(__firebase_config);
+            }
+            if (typeof window.__initial_auth_token !== 'undefined') {
+                 __initial_auth_token = window.__initial_auth_token;
+            } else if (typeof __initial_auth_token !== 'undefined') {
+                __initial_auth_token = __initial_auth_token;
+            }
+        } catch (e) {
+            console.error("Error parsing Firebase config or token:", e);
+        }
+
+        // --- Firebase Initialization ---
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        
+        let userId = null;
+        let isAuthReady = false;
+        
+        const PUBLIC_COLLECTION_PATH = `artifacts/${appId}/public/data/time_votes`;
+
+        // --- DOM Elements ---
+        const form = document.getElementById('voting-form');
+        const submitButton = document.getElementById('submit-button');
+        const resultsContainer = document.getElementById('results-container');
+        const messageBox = document.getElementById('message-box');
+        const totalVotesCount = document.getElementById('total-votes-count');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        
+        // Removed: New Clear Logic DOM Elements
+
+        // Available Time Slots (for rendering consistency)
+        const TIME_SLOTS = [
+            '1/06(二) 14:00-17:00',
+            '1/7(三) 14:00-17:00'
+        ];
+
+        // --- Utility Functions ---
+
+        /**
+         * Displays a transient message to the user.
+         * @param {string} message - The message text.
+         * @param {string} type - 'success' or 'error'.
+         */
+        function showMessage(message, type) {
+            messageBox.textContent = message;
+            messageBox.classList.remove('hidden', 'bg-green-100', 'text-green-800', 'bg-red-100', 'text-red-800');
+            
+            if (type === 'success') {
+                messageBox.classList.add('bg-green-100', 'text-green-800');
+            } else if (type === 'error') {
+                messageBox.classList.add('bg-red-100', 'text-red-800');
+            }
+
+            setTimeout(() => {
+                messageBox.classList.add('hidden');
+            }, 5000);
+        }
+
+        // Removed: Clear Voting Functions
+
+        // Removed: Event Listeners for Clearing
+
+
+        /**
+         * Renders the voting results in the UI.
+         * @param {Object} results - Aggregated vote data.
+         */
+        function renderResults(results) {
+            loadingSpinner.classList.add('hidden');
+            resultsContainer.innerHTML = ''; // Clear previous results
+
+            const totalVotes = Object.values(results).reduce((sum, count) => sum + count, 0);
+            totalVotesCount.textContent = `總票數: ${totalVotes}`;
+
+            if (totalVotes === 0) {
+                 resultsContainer.innerHTML = `<div class="text-center py-8 text-gray-500">目前沒有投票，快來投下第一票吧！</div>`;
+                 return;
+            }
+
+            TIME_SLOTS.forEach(slot => {
+                const count = results[slot] || 0;
+                const percentage = totalVotes > 0 ? ((count / totalVotes) * 100).toFixed(1) : 0;
+                const barColor = count > 0 ? 'bg-indigo-500' : 'bg-gray-200';
+                const textColor = count > 0 ? 'text-indigo-600' : 'text-gray-500';
+
+                const resultHtml = `
+                    <div class="space-y-2">
+                        <!-- Slot Title and Count (僅顯示時段名稱、票數和百分比) -->
+                        <div class="flex justify-between items-center text-sm font-medium">
+                            <span class="text-gray-700">${slot}</span>
+                            <span class="${textColor} font-bold">${count} 票 (${percentage}%)</span>
+                        </div>
+                        
+                        <!-- Progress Bar -->
+                        <div class="w-full bg-gray-200 rounded-full h-3">
+                            <div class="vote-bar h-3 rounded-full ${barColor}" 
+                                 style="width: ${percentage}%;">
+                            </div>
+                        </div>
+                    </div>
+                `;
+                resultsContainer.insertAdjacentHTML('beforeend', resultHtml);
+            });
+        }
+
+        // --- Firestore Real-time Listener ---
+
+        /**
+         * Attaches the real-time listener to the Firestore collection.
+         */
+        function attachRealtimeListener() {
+            if (!isAuthReady) {
+                console.warn("Auth not ready, skipping Firestore listener attachment.");
+                return;
+            }
+            
+            const votesCollection = collection(db, PUBLIC_COLLECTION_PATH);
+            const votesQuery = query(votesCollection);
+
+            // Real-time listener using onSnapshot
+            onSnapshot(votesQuery, (snapshot) => {
+                const votes = {};
+                TIME_SLOTS.forEach(slot => votes[slot] = 0); // Initialize counts
+
+                // Aggregate votes (只計數 time_slot，不處理 name 和 group)
+                snapshot.forEach((doc) => {
+                    const data = doc.data();
+                    if (data.time_slot && TIME_SLOTS.includes(data.time_slot)) {
+                        votes[data.time_slot] = (votes[data.time_slot] || 0) + 1;
+                    }
+                });
+
+                // Render the aggregated results
+                renderResults(votes);
+            }, (error) => {
+                console.error("Error listening to votes:", error);
+                loadingSpinner.classList.add('hidden');
+                resultsContainer.innerHTML = `<div class="text-center py-8 text-red-500">載入結果失敗，請檢查網路或權限。</div>`;
+                showMessage("即時結果載入失敗。", 'error');
+            });
+        }
+
+        // --- Authentication and Initialization ---
+
+        /**
+         * Handles user authentication and sets up the application state.
+         */
+        async function initializeAuthAndApp() {
+            // Sign-in logic: use custom token if available, otherwise sign in anonymously
+            try {
+                if (__initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Firebase Sign-In failed:", error);
+                showMessage(`認證失敗: ${error.code}`, 'error');
+                // Fallback: even if sign-in fails, proceed to listen (will likely fail gracefully)
+            }
+
+            // Authentication state change listener
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    userId = user.uid;
+                    isAuthReady = true;
+                    console.log("User authenticated. UID:", userId);
+                    // Once authenticated, attach the real-time listener
+                    attachRealtimeListener();
+                } else {
+                    // This block may be hit if anonymous sign-in failed, but we still set a fallback userId
+                    userId = crypto.randomUUID(); 
+                    isAuthReady = true;
+                    console.warn("User not authenticated. Using fallback UUID. Users can vote only once per session.");
+                    attachRealtimeListener(); // Try to attach listener even if unauthenticated (security rules might block this)
+                }
+            });
+        }
+        
+        // --- Form Submission Handler ---
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            if (!isAuthReady) {
+                showMessage("系統正在初始化，請稍候再試。", 'error');
+                return;
+            }
+
+            submitButton.disabled = true;
+            submitButton.textContent = '送出中...';
+
+            const formData = new FormData(form);
+            const voteData = {
+                name: formData.get('name').trim(),
+                group: formData.get('group'),
+                time_slot: formData.get('time_slot'),
+                timestamp: serverTimestamp(),
+                voterId: userId // Store the unique user identifier
+            };
+            
+            // Basic validation
+            if (!voteData.name || !voteData.group || !voteData.time_slot) {
+                showMessage("所有欄位皆為必填！", 'error');
+                submitButton.disabled = false;
+                submitButton.textContent = '送出投票';
+                return;
+            }
+
+            try {
+                // 1. 儲存/更新投票到 Firestore (確保即時結果功能正常運作)
+                const voteDocRef = doc(db, PUBLIC_COLLECTION_PATH, userId);
+                await setDoc(voteDocRef, voteData);
+
+                // 2. 記錄資料到 Google Sheets Web App
+                // 準備要發送到 Apps Script 的資料
+                const sheetsData = new URLSearchParams({
+                    name: voteData.name,
+                    group: voteData.group,
+                    time_slot: voteData.time_slot,
+                    voterId: voteData.voterId
+                });
+                
+                // 使用 fetch API 發送 POST 請求
+                await fetch(GS_WEB_APP_URL, {
+                    method: 'POST',
+                    mode: 'no-cors', // 允許跨域請求，用於 Apps Script
+                    cache: 'no-cache',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: sheetsData.toString()
+                });
+                console.log("Data successfully sent to Google Sheets.");
+
+
+                showMessage("投票成功！即時結果已更新。", 'success');
+                form.reset(); 
+
+            } catch (error) {
+                console.error("Error submitting vote:", error);
+                showMessage(`投票失敗: ${error.message} (請確認網路連線)`, 'error');
+            } finally {
+                submitButton.disabled = false;
+                submitButton.textContent = '送出投票';
+            }
+        });
+
+        // Start the application
+        initializeAuthAndApp();
+
+    </script>
+</body>
+</html>
